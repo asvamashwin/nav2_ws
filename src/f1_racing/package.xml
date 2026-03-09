@@ -1,0 +1,41 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>f1_racing</name>
+  <version>0.1.0</version>
+  <description>
+    F1-inspired autonomous racing stack for the Ackermann car.
+
+    Implements:
+      - Minimum-curvature racing line optimisation (offline)
+      - 3-pass velocity profiling (corner speed limits → acceleration → braking)
+      - Adaptive-lookahead Pure Pursuit controller with velocity feedforward
+      - Lap timing and telemetry logging
+
+    The car always targets maximum speed constrained by lateral-g and
+    longitudinal acceleration/braking limits — mimicking F1 strategy.
+  </description>
+  <maintainer email="akr@todo.todo">akr</maintainer>
+  <license>Apache-2.0</license>
+
+  <buildtool_depend>ament_cmake_python</buildtool_depend>
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <depend>rclpy</depend>
+  <depend>geometry_msgs</depend>
+  <depend>nav_msgs</depend>
+  <depend>sensor_msgs</depend>
+  <depend>std_msgs</depend>
+  <depend>visualization_msgs</depend>
+  <depend>tf2_ros</depend>
+  <depend>tf2_geometry_msgs</depend>
+  <depend>ackermann_car_description</depend>
+
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>python3-scipy</exec_depend>
+  <exec_depend>python3-yaml</exec_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

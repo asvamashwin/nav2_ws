@@ -1,0 +1,74 @@
+# F1 Racing Stack — vehicle limits and controller tuning.
+#
+# Physical constants (derived from URDF ackermann_car.urdf.xacro):
+#   wheelbase          = 0.28 m
+#   max_steer          = 0.52 rad → min_turning_radius = 0.28 / tan(0.52) ≈ 0.49 m
+#   Gazebo AckermannSteering plugin max_velocity = 3.0 m/s
+#
+# Motor: 24 000 RPM → differential → rear wheels
+#   (The AckermannSteering Gazebo plugin already models this correctly;
+#    it drives rear_left_wheel_joint and rear_right_wheel_joint.)
+
+racing_controller:
+  ros__parameters:
+    use_sim_time: True
+
+    # ── Vehicle geometry ─────────────────────────────────────────────────────
+    wheelbase: 0.28          # metres (from URDF)
+
+    # ── Speed / acceleration limits ──────────────────────────────────────────
+    # v_max should match the Gazebo AckermannSteering plugin <max_velocity>.
+    v_max:      3.0          # m/s — absolute top speed
+
+    # Lateral g-limit: grip * g.
+    # A_lat = v² * κ ≤ a_lat_max → v_corner = sqrt(a_lat_max / κ)
+    # 0.5 g is conservative for a model car on a smooth surface.
+    # Increase towards 1.0 g as you validate the car doesn't slide.
+    a_lat_max:  4.9          # m/s²  (0.5 × 9.81)
+
+    a_accel:    1.5          # m/s²  — max longitudinal acceleration
+    a_brake:    3.0          # m/s²  — max braking deceleration
+
+    # ── Adaptive lookahead Pure Pursuit ──────────────────────────────────────
+    # L = lookahead_base + lookahead_speed_gain * v_current
+    # Higher gain → smoother path tracking at speed, but cuts corners more.
+    lookahead_base:        0.40   # m   (base look-ahead at standstill)
+    lookahead_speed_gain:  0.50   # s   (extra metres per m/s of speed)
+    min_lookahead:         0.30   # m
+    max_lookahead:         2.00   # m
+
+    # ── Safety margin ────────────────────────────────────────────────────────
+    # throttle_gain multiplies the computed v_profile.
+    # Set to 1.0 for full F1 mode; reduce during initial testing.
+    throttle_gain: 0.85
+
+    # ── Goal detection ───────────────────────────────────────────────────────
+    goal_tolerance:    0.40   # m — consider path done when this close to last point
+
+    # ── Control loop ─────────────────────────────────────────────────────────
+    control_frequency: 20.0  # Hz
+
+
+racing_line_node:
+  ros__parameters:
+    use_sim_time: True
+
+    # Path to a YAML file listing [[x, y], ...] centreline waypoints.
+    # Leave empty ("") to use the built-in oval demo.
+    track_file:        ""
+    map_frame:         "map"
+
+    # Track corridor half-width used by the optimiser.
+    # In the outdoor_world the road is ~3 m wide → half_width = 1.5 m.
+    half_width:        1.5
+
+    # Enable minimum-curvature optimisation (true) or just smooth (false).
+    optimise:          true
+    resample_points:   200   # uniform arc-length resampling before optimisation
+    optimise_iterations: 150
+    optimise_step_size:  0.015
+
+
+lap_timer:
+  ros__parameters:
+    use_sim_time: True

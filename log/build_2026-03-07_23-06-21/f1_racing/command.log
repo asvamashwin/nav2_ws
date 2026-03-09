@@ -1,0 +1,6 @@
+Invoking command in '/home/akr/nav2_ws/build/f1_racing': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}/opt/ros/humble /usr/bin/cmake /home/akr/nav2_ws/src/f1_racing -DAMENT_CMAKE_SYMLINK_INSTALL=1 -DCMAKE_INSTALL_PREFIX=/home/akr/nav2_ws/install/f1_racing
+Invoked command in '/home/akr/nav2_ws/build/f1_racing' returned '0': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}/opt/ros/humble /usr/bin/cmake /home/akr/nav2_ws/src/f1_racing -DAMENT_CMAKE_SYMLINK_INSTALL=1 -DCMAKE_INSTALL_PREFIX=/home/akr/nav2_ws/install/f1_racing
+Invoking command in '/home/akr/nav2_ws/build/f1_racing': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}/opt/ros/humble /usr/bin/cmake --build /home/akr/nav2_ws/build/f1_racing -- -j22 -l22
+Invoked command in '/home/akr/nav2_ws/build/f1_racing' returned '0': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}/opt/ros/humble /usr/bin/cmake --build /home/akr/nav2_ws/build/f1_racing -- -j22 -l22
+Invoking command in '/home/akr/nav2_ws/build/f1_racing': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}/opt/ros/humble /usr/bin/cmake --install /home/akr/nav2_ws/build/f1_racing
+Invoked command in '/home/akr/nav2_ws/build/f1_racing' returned '0': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}/opt/ros/humble /usr/bin/cmake --install /home/akr/nav2_ws/build/f1_racing

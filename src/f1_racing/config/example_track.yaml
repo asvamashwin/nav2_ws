@@ -1,0 +1,26 @@
+# Example track waypoints for the outdoor_world.sdf environment.
+#
+# Each entry is [x, y] in the "map" frame (metres).
+# Define your own track by recording the car's position at key points,
+# or by tracing the road in RViz using the "Publish Point" tool.
+#
+# This example forms a simple figure-8 with two wide sweeping corners
+# and a short straight — suitable for the outdoor_world obstacles.
+#
+# To use:
+#   ros2 launch f1_racing racing.launch.py \
+#       track_file:=$(ros2 pkg prefix f1_racing)/share/f1_racing/config/example_track.yaml
+
+waypoints:
+  - [  0.0,   0.0]
+  - [  3.0,   1.0]
+  - [  6.0,   2.5]
+  - [  8.0,   4.0]
+  - [  8.5,   6.0]
+  - [  7.0,   8.0]
+  - [  4.5,   9.0]
+  - [  2.0,   8.5]
+  - [  0.0,   7.0]
+  - [ -1.5,   5.0]
+  - [ -1.5,   3.0]
+  - [  0.0,   0.0]

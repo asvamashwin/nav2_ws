@@ -1,0 +1,6 @@
+Invoking command in '/home/akr/nav2_ws/build/nav2_ackermann': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}/opt/ros/humble /usr/bin/cmake /home/akr/nav2_ws/src/nav2_ackermann -DAMENT_CMAKE_SYMLINK_INSTALL=1 -DCMAKE_INSTALL_PREFIX=/home/akr/nav2_ws/install/nav2_ackermann
+Invoked command in '/home/akr/nav2_ws/build/nav2_ackermann' returned '0': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}/opt/ros/humble /usr/bin/cmake /home/akr/nav2_ws/src/nav2_ackermann -DAMENT_CMAKE_SYMLINK_INSTALL=1 -DCMAKE_INSTALL_PREFIX=/home/akr/nav2_ws/install/nav2_ackermann
+Invoking command in '/home/akr/nav2_ws/build/nav2_ackermann': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}/opt/ros/humble /usr/bin/cmake --build /home/akr/nav2_ws/build/nav2_ackermann -- -j22 -l22
+Invoked command in '/home/akr/nav2_ws/build/nav2_ackermann' returned '0': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}/opt/ros/humble /usr/bin/cmake --build /home/akr/nav2_ws/build/nav2_ackermann -- -j22 -l22
+Invoking command in '/home/akr/nav2_ws/build/nav2_ackermann': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}/opt/ros/humble /usr/bin/cmake --install /home/akr/nav2_ws/build/nav2_ackermann
+Invoked command in '/home/akr/nav2_ws/build/nav2_ackermann' returned '0': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}/opt/ros/humble /usr/bin/cmake --install /home/akr/nav2_ws/build/nav2_ackermann

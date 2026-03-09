@@ -1,0 +1,46 @@
+# slam_toolbox – Online Async SLAM for RPLidar A2 on the Ackermann car.
+#
+# Drive model: rear-wheel differential drive + front Ackermann steering.
+# Lidar   : RPLidar A2 → /scan, 12 m range, 360 °, 10 Hz.
+# Frames  : map → odom → base_footprint (odom TF published by Gazebo OdometryPublisher plugin).
+
+slam_toolbox:
+  ros__parameters:
+    use_sim_time: True
+
+    # ── Solver ────────────────────────────────────────────────────────────────
+    solver_plugin: solver_plugins::CeresSolver
+    ceres_linear_solver: SPARSE_NORMAL_CHOLESKY
+    ceres_preconditioner: SCHUR_JACOBI
+    ceres_trust_strategy: LEVENBERG_MARQUARDT
+    ceres_dogleg_type: TRADITIONAL_DOGLEG
+    ceres_loss_function: None
+
+    # ── Frame IDs ─────────────────────────────────────────────────────────────
+    odom_frame:    odom
+    map_frame:     map
+    base_frame:    base_footprint
+    scan_topic:    /scan
+
+    # ── Mapping mode ──────────────────────────────────────────────────────────
+    mode: mapping                    # switch to "localization" for pure AMCL mode
+
+    # ── Performance ───────────────────────────────────────────────────────────
+    debug_logging:       false
+    throttle_scans:      1           # process every scan
+    transform_publish_period: 0.02   # 50 Hz TF publish
+    map_update_interval: 5.0         # seconds between map saves
+    resolution:          0.05        # 5 cm / cell
+
+    # ── Sensor ────────────────────────────────────────────────────────────────
+    max_laser_range:         12.0    # RPLidar A2 max
+    minimum_time_interval:   0.5     # minimum seconds between scans processed
+
+    # ── TF / timing ───────────────────────────────────────────────────────────
+    transform_timeout:   0.2
+    tf_buffer_duration: 30.0
+    stack_size_to_use:  40000000
+
+    # ── Interactive mode (allows loop-closure editing in RViz) ────────────────
+    enable_interactive_mode: true
+    use_map_saver: true
