@@ -1,0 +1,48 @@
+# Velocity estimator: wheel encoders (or joint_states) + 6-axis IMU fusion.
+#
+# Encoder (for real hardware; exact value can be updated later):
+#   - 12 ticks per motor shaft revolution
+#   - 8 motor shaft revolutions per rear wheel revolution
+#   → 96 ticks per wheel revolution
+#   Linear speed = (ticks_per_second / 96) * (2 * pi * wheel_radius)
+#   Wheel RPM = (ticks_per_second / 96) * 60
+#
+# In simulation we use /joint_states (wheel angular velocity in rad/s) instead of ticks.
+
+velocity_estimator:
+  ros__parameters:
+    use_sim_time: true
+
+    # ── Wheel geometry (must match URDF) ─────────────────────────────────────
+    wheel_radius: 0.05   # metres (ackermann_car.urdf.xacro)
+
+    # ── Encoder constants (for when /encoder_ticks or similar is used) ───────
+    encoder_ticks_per_shaft_rev: 12
+    shaft_revs_per_wheel_rev:     8
+    # ticks_per_wheel_rev = 12 * 8 = 96
+
+    # ── Joint names (for /joint_states; simulation or real if joint states published) ─
+    rear_left_wheel_joint:  "rear_left_wheel_joint"
+    rear_right_wheel_joint: "rear_right_wheel_joint"
+
+    # ── Topics ───────────────────────────────────────────────────────────────
+    joint_states_topic: "/joint_states"
+    imu_topic:         "/imu"
+    speed_topic:       "/vehicle/speed"
+    velocity_topic:    "/vehicle/velocity_estimate"
+    rpm_topic:         "/vehicle/rear_wheel_rpm"
+
+    # ── IMU fusion ──────────────────────────────────────────────────────────
+    # Fuse wheel-based speed with IMU linear acceleration (6-axis: accel + gyro).
+    # use_imu_fusion: true  → complementary filter (wheel primary, IMU short-term correction)
+    # use_imu_fusion: false → use only wheel (or encoder) speed
+    use_imu_fusion: true
+    # Blend: fused = (1 - imu_blend) * wheel_speed + imu_blend * imu_integrated
+    # Low value (0.05–0.15) keeps wheel primary and uses IMU to reduce lag/slip.
+    imu_blend: 0.10
+    # IMU linear acceleration is in body frame; forward axis (x) used for longitudinal.
+    # Set to 1 for ROS REP-145 (x forward), or -1 if your IMU x is backward.
+    imu_forward_axis: 1
+
+    # Publish rate (Hz) when we have data
+    publish_rate: 50.0

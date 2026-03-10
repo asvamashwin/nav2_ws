@@ -48,6 +48,10 @@ racing_controller:
     # ── Control loop ─────────────────────────────────────────────────────────
     control_frequency: 20.0  # Hz
 
+    # ── Speed source: wheel encoder + IMU fusion (vehicle_velocity node) ─────
+    use_vehicle_velocity_estimator: true
+    velocity_estimate_topic: "/vehicle/speed"
+
 
 racing_line_node:
   ros__parameters:

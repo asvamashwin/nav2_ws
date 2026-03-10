@@ -13,9 +13,27 @@ nav2_ws/
 ├── src/
 │   ├── ackermann_car_description/   # Robot URDF, Gazebo sim, sensor bridges
 │   ├── nav2_ackermann/              # Nav2 stack (SLAM + autonomous navigation)
-│   └── f1_racing/                   # F1-style racing stack (max-speed racing)
+│   ├── f1_racing/                   # F1-style racing stack (max-speed racing)
+│   ├── gps_util/                    # GPS: ENU conversion, pose publisher, waypoint recording
+│   └── vehicle_velocity/            # Speed from wheel + 6-axis IMU fusion (encoder: 12 ticks/shaft, 8 shaft/wheel)
 └── WORKSPACE.md                     # ← this file
 ```
+
+---
+
+## Infrastructure Overview
+
+| Layer | Description | Packages / Topics |
+|-------|-------------|--------------------|
+| **Sensors** | 2D lidar (RPLidar A2), odometry, IMU, **GPS** | `ackermann_car_description`: `/scan`, `/odom`, `/imu`, `/fix` |
+| **F1 algorithms** | Waypoint-based racing: min-curvature line, velocity profile, pure-pursuit | `f1_racing`: `/racing_line`, `/cmd_vel` |
+| **Waypoint-based 2D lidar** | SLAM, Nav2 (planner + controller + waypoint follower) | `nav2_ackermann`: `/map`, `/goal_pose`, waypoint lists |
+| **GPS features** | Global position, ENU conversion, waypoint recording | `gps_util`: `/fix` → `/gps_pose`, waypoint YAML in lat/lon |
+| **Speed/velocity** | Wheel encoder (or joint_states) + 6-axis IMU fusion | `vehicle_velocity`: `/vehicle/speed` used by F1 racing controller |
+
+- **F1 stack**: Track defined as list of (x, y) waypoints (YAML); racing line optimiser and velocity profiler run on that path; controller follows it using odometry.
+- **Nav2 stack**: Map from 2D lidar (SLAM or pre-built); navigation and waypoint following use `/scan`, `/odom`, and `/tf`.
+- **GPS**: Raw fix on `/fix` (sensor_msgs/NavSatFix). The `gps_util` package provides conversion from lat/lon to local ENU (using the same origin as Gazebo’s spherical_coordinates), a **GPS pose publisher** for visualization/fusion, and **waypoint recording** in GPS coordinates for real-world tracks.
 
 ---
 
@@ -257,6 +275,91 @@ f1_racing/
 
 ---
 
+## Package 4 — `gps_util`
+
+GPS features: convert WGS84 lat/lon to local ENU (matching Gazebo spherical_coordinates), publish pose from GPS, and record waypoints in GPS coordinates.
+
+### Components
+
+| Component | Purpose |
+|-----------|--------|
+| `llh_to_enu` / `enu_to_llh` | WGS84 ↔ local ENU conversion (same origin as outdoor_world.sdf) |
+| `gps_pose_publisher_node` | Subscribes to `/fix`, publishes `PoseStamped` on `/gps_pose` (frame_id = map) |
+| `gps_waypoint_recorder_node` | Service `record_waypoint` appends current GPS to list; optional auto-save to YAML |
+
+### Topics and services
+
+| Topic / Service | Type | Description |
+|-----------------|------|-------------|
+| `/fix` (sub) | `sensor_msgs/NavSatFix` | GPS fix from bridge |
+| `/gps_pose` (pub) | `geometry_msgs/PoseStamped` | Robot pose in map frame from GPS |
+| `/record_waypoint` (srv) | `std_srvs/Trigger` | Record current lat/lon/alt to list and optionally save |
+
+### Config
+
+- `config/gps_origin.yaml` — origin (latitude_deg, longitude_deg, elevation). Default: Peckham SE15 6JG.
+
+### Usage
+
+```bash
+# With simulation (after Gazebo + bridge are running): publish /gps_pose from /fix
+ros2 launch gps_util gps_util.launch.py
+
+# Include waypoint recorder (save waypoints when you call the service)
+ros2 launch gps_util gps_util.launch.py record:=true
+ros2 service call /record_waypoint std_srvs/srv/Trigger {}
+```
+
+Recorded waypoint YAML format (when `output_file` is set): `waypoints_gps` list of `{latitude, longitude, altitude}` plus `origin` for ENU conversion.
+
+---
+
+## Package 5 — `vehicle_velocity`
+
+Speed and velocity from **wheel encoder** (or `/joint_states`) and **6-axis IMU** fusion. Used by the racing controller for `_current_v` when `use_vehicle_velocity_estimator` is true.
+
+### Encoder constants (for real hardware)
+
+| Quantity | Value | Notes |
+|----------|--------|------|
+| Ticks per motor shaft revolution | 12 | You can update this in config when you have the exact value |
+| Motor shaft revs per rear wheel rev | 8 | Gear ratio: 8 shaft revs → 1 wheel rev |
+| **Ticks per wheel revolution** | **96** | 12 × 8 |
+| Wheel radius | 0.05 m | From URDF |
+
+**RPM and linear speed from ticks:**
+
+- Wheel RPM = (ticks_per_second / 96) × 60  
+- Linear speed (m/s) = (ticks_per_second / 96) × (2π × wheel_radius)
+
+So **yes — with 12 ticks/shaft and 8 shaft revs/wheel rev you have enough information to compute rear wheel RPM and linear speed** from tick rate.
+
+### In simulation
+
+The node uses `/joint_states` (rear wheel angular velocity in rad/s) instead of raw ticks. Linear speed = `wheel_radius × omega_avg`; rear wheel RPM = `|omega_avg| × 60 / (2π)`.
+
+### IMU fusion
+
+6-axis IMU (linear acceleration + angular velocity) is fused with wheel speed via a complementary filter: wheel is primary (no drift), IMU improves short-term response. Tune `imu_blend` in `config/velocity_estimator.yaml` (e.g. 0.05–0.15).
+
+### Topics
+
+| Topic | Type | Description |
+|-------|------|-------------|
+| `/joint_states` (sub) | `sensor_msgs/JointState` | Rear wheel velocities (sim or real) |
+| `/imu` (sub) | `sensor_msgs/Imu` | 6-axis IMU |
+| `/vehicle/speed` (pub) | `std_msgs/Float32` | Fused speed (m/s) — used by racing controller |
+| `/vehicle/velocity_estimate` (pub) | `geometry_msgs/TwistStamped` | Same speed in Twist form |
+| `/vehicle/rear_wheel_rpm` (pub) | `std_msgs/Float32` | Rear wheel RPM (average of L/R) |
+
+### Config
+
+- `config/velocity_estimator.yaml` — wheel_radius, encoder constants, joint names, `use_imu_fusion`, `imu_blend`.
+
+The racing launch starts the velocity estimator at t=9 s; the racing controller subscribes to `/vehicle/speed` when `use_vehicle_velocity_estimator: true` in `racing_params.yaml`.
+
+---
+
 ## Build
 
 ```bash
@@ -373,6 +476,29 @@ ros2 launch f1_racing racing.launch.py optimise:=false
 ```
 
 **Timing:** racing\_line\_node at t=10 s, controller + lap\_timer at t=11 s, RViz at t=12 s.
+
+---
+
+### 6. GPS pose and waypoint recording
+
+Run **after** Gazebo and the sensor bridge are up (e.g. after `gazebo_sim.launch.py` or as part of racing/Nav2).
+
+```bash
+source /opt/ros/humble/setup.bash && source install/setup.bash
+ros2 launch gps_util gps_util.launch.py
+```
+
+This starts the GPS pose publisher: `/fix` → `/gps_pose` (PoseStamped in `map` frame). Add the Pose display in RViz (topic `/gps_pose`) to see the GPS-derived position.
+
+To record waypoints in GPS coordinates (e.g. for defining a real-world track):
+
+```bash
+ros2 launch gps_util gps_util.launch.py record:=true
+# Drive to a waypoint, then:
+ros2 service call /record_waypoint std_srvs/srv/Trigger {}
+```
+
+Set parameter `output_file` for the recorder to save the list to a YAML file.
 
 ---
 

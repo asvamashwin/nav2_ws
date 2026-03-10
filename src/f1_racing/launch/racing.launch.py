@@ -4,10 +4,11 @@ racing.launch.py — F1-style autonomous racing launch.
 
 Starts:
   1. Gazebo simulation (outdoor_world, Ackermann car)
-  2. racing_line_node   — optimises and publishes the racing line
-  3. racing_controller  — adaptive pure-pursuit controller with velocity profiling
-  4. lap_timer          — lap detection and telemetry
-  5. RViz2              — with the Nav2 RViz config (shows racing line, speed bars, carrot)
+  2. velocity_estimator  — speed from wheel (joint_states) + 6-axis IMU fusion
+  3. racing_line_node   — optimises and publishes the racing line
+  4. racing_controller  — adaptive pure-pursuit (uses /vehicle/speed when enabled)
+  5. lap_timer          — lap detection and telemetry
+  6. RViz2              — with the Nav2 RViz config (shows racing line, speed bars, carrot)
 
 Usage
 -----
@@ -51,6 +52,7 @@ def generate_launch_description():
     f1_pkg   = get_package_share_directory("f1_racing")
     nav2_pkg = get_package_share_directory("nav2_ackermann")
     car_pkg  = get_package_share_directory("ackermann_car_description")
+    vel_pkg  = get_package_share_directory("vehicle_velocity")
 
     racing_params = os.path.join(f1_pkg,   "config", "racing_params.yaml")
     rviz_config   = os.path.join(nav2_pkg, "rviz",   "nav2.rviz")
@@ -86,6 +88,23 @@ def generate_launch_description():
             os.path.join(car_pkg, "launch", "gazebo_sim.launch.py")
         ),
         launch_arguments=[("use_rviz", "false")],
+    )
+
+    velocity_estimator_params = os.path.join(vel_pkg, "config", "velocity_estimator.yaml")
+    velocity_estimator_node = TimerAction(
+        period=9.0,
+        actions=[
+            Node(
+                package="vehicle_velocity",
+                executable="velocity_estimator_node.py",
+                name="velocity_estimator",
+                output="screen",
+                parameters=[
+                    velocity_estimator_params,
+                    {"use_sim_time": True},
+                ],
+            )
+        ],
     )
 
     # ── Racing line node (t=10s: sensors must be alive before publishing) ───
@@ -165,6 +184,7 @@ def generate_launch_description():
         throttle_gain_arg,
         use_rviz_arg,
         gazebo_launch,
+        velocity_estimator_node,
         racing_line_node,
         racing_controller_node,
         lap_timer_node,

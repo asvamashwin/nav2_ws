@@ -1,0 +1,12 @@
+# GPS origin for local ENU conversion (must match Gazebo spherical_coordinates).
+# Peckham, London SE15 6JG — matches outdoor_world.sdf.
+gps_pose_publisher:
+  ros__parameters:
+    use_sim_time: true
+    fix_topic: "/fix"
+    pose_topic: "/gps_pose"
+    frame_id: "map"
+    # Origin (degrees and metres)
+    latitude_deg:  51.4777
+    longitude_deg: -0.0756
+    elevation:     15.0

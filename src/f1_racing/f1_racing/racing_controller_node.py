@@ -5,7 +5,8 @@ racing_controller_node.py — F1-style racing controller.
 Architecture
 ------------
   /racing_line  (nav_msgs/Path)   ← pre-computed racing line from racing_line_node
-  /odom         (nav_msgs/Odometry) ← current pose and velocity
+  /odom         (nav_msgs/Odometry) ← current pose (x, y, yaw)
+  /vehicle/speed (optional)         ← fused speed from wheel encoder + IMU
         ↓
   [ velocity profiler ]  — on path receipt, compute the full speed profile
   [ adaptive pure pursuit ] — each control tick, select lookahead point and compute steering
@@ -69,6 +70,7 @@ class RacingController(Node):
     _CMD_VEL_TOPIC     = "/cmd_vel"
     _SPEED_TOPIC       = "/racing/current_speed"
     _MARKERS_TOPIC     = "/racing/markers"
+    _VEHICLE_SPEED_TOPIC = "/vehicle/speed"
 
     def __init__(self) -> None:
         super().__init__("racing_controller")
@@ -86,6 +88,8 @@ class RacingController(Node):
         self.declare_parameter("throttle_gain",         0.85)   # 0-1 safety margin
         self.declare_parameter("goal_tolerance",        0.40)   # m, path-end dead-band
         self.declare_parameter("control_frequency",    20.0)   # Hz
+        self.declare_parameter("use_vehicle_velocity_estimator", True)
+        self.declare_parameter("velocity_estimate_topic", "/vehicle/speed")
 
         self._load_params()
 
@@ -115,6 +119,12 @@ class RacingController(Node):
         self.create_subscription(
             Odometry, self._ODOM_TOPIC, self._on_odom, 10,
         )
+        self._use_vehicle_velocity = self.get_parameter("use_vehicle_velocity_estimator").value
+        self._vehicle_speed_topic = self.get_parameter("velocity_estimate_topic").get_parameter_value().string_value
+        if self._use_vehicle_velocity:
+            self.create_subscription(
+                Float32, self._vehicle_speed_topic, self._on_vehicle_speed, 10,
+            )
 
         # ── Publishers ────────────────────────────────────────────────────────
         self._cmd_pub    = self.create_publisher(Twist,       self._CMD_VEL_TOPIC, 10)
@@ -180,12 +190,17 @@ class RacingController(Node):
         )
         self._publish_speed_markers()
 
+    def _on_vehicle_speed(self, msg: Float32) -> None:
+        """Use fused speed from wheel encoder + IMU when use_vehicle_velocity_estimator is true."""
+        self._current_v = msg.data
+
     def _on_odom(self, msg: Odometry) -> None:
         self._current_x = msg.pose.pose.position.x
         self._current_y = msg.pose.pose.position.y
-        self._current_v = math.sqrt(
-            msg.twist.twist.linear.x ** 2 + msg.twist.twist.linear.y ** 2
-        )
+        if not self._use_vehicle_velocity:
+            self._current_v = math.sqrt(
+                msg.twist.twist.linear.x ** 2 + msg.twist.twist.linear.y ** 2
+            )
 
         q = msg.pose.pose.orientation
         siny_cosp = 2.0 * (q.w * q.z + q.x * q.y)
