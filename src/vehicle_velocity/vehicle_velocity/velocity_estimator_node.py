@@ -106,9 +106,9 @@ class VelocityEstimatorNode(Node):
             return
         omega_left = msg.velocity[left_idx]
         omega_right = msg.velocity[right_idx]
-        # Average both rear wheels (rad/s); linear speed = radius * omega
+        # Average both rear wheels (rad/s); linear speed = radius * |omega|
         omega_avg = (omega_left + omega_right) * 0.5
-        self._wheel_speed = self._wheel_radius * omega_avg
+        self._wheel_speed = self._wheel_radius * abs(omega_avg)
         # Rear wheel RPM = rad/s * 60 / (2*pi)
         self._wheel_rpm = abs(omega_avg) * 60.0 / (2.0 * math.pi)
         self._last_odom_time = self.get_clock().now()

@@ -21,7 +21,6 @@ from sensor_msgs.msg import NavSatFix
 from std_srvs.srv import Trigger
 from std_msgs.msg import Bool
 import yaml
-from gps_util.origin import get_origin
 
 
 class GpsWaypointRecorderNode(Node):

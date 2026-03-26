@@ -57,6 +57,15 @@ def generate_launch_description():
         arguments=["/clock@rosgraph_msgs/msg/Clock[ignition.msgs.Clock"],
     )
 
+    # ── TF frame remap (strip Gazebo model-name prefix from frame IDs) ────
+    tf_remap_node = Node(
+        package="ackermann_car_description",
+        executable="tf_frame_remap.py",
+        name="tf_frame_remap",
+        output="screen",
+        parameters=[{"model_name": "ackermann_car", "use_sim_time": True}],
+    )
+
     # ── robot_state_publisher ──────────────────────────────────────────────
     robot_state_publisher_node = Node(
         package="robot_state_publisher",
@@ -121,6 +130,7 @@ def generate_launch_description():
         ),
         gazebo_action,
         clock_bridge_node,
+        tf_remap_node,
         robot_state_publisher_node,
         spawn_node,
         sensor_bridge_node,

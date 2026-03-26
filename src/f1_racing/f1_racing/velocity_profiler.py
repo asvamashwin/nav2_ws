@@ -30,57 +30,12 @@ from __future__ import annotations
 
 import numpy as np
 
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Low-level geometry helpers
-# ─────────────────────────────────────────────────────────────────────────────
-
-def _arc_lengths(points: np.ndarray) -> np.ndarray:
-    """Cumulative arc length along the path (metres).  Shape: (N,)."""
-    diffs = np.diff(points, axis=0)               # (N-1, 2)
-    seg_len = np.linalg.norm(diffs, axis=1)       # (N-1,)
-    return np.concatenate([[0.0], np.cumsum(seg_len)])
-
-
-def _segment_lengths(points: np.ndarray) -> np.ndarray:
-    """Length of each segment ds[i] = |p[i+1] - p[i]|.  Shape: (N-1,)."""
-    return np.linalg.norm(np.diff(points, axis=0), axis=1)
-
-
-def _menger_curvatures(points: np.ndarray) -> np.ndarray:
-    """
-    Menger curvature at every interior waypoint.
-    κ(B) = 4 * triangle_area(A, B, C) / (|AB| * |BC| * |CA|)
-
-    Endpoints are given the same curvature as their nearest interior neighbour
-    so the profile is well-defined for the whole path.
-    """
-    n = len(points)
-    kappa = np.zeros(n)
-
-    for i in range(1, n - 1):
-        a = points[i - 1]
-        b = points[i]
-        c = points[i + 1]
-
-        ab = np.linalg.norm(b - a)
-        bc = np.linalg.norm(c - b)
-        ca = np.linalg.norm(a - c)
-
-        denom = ab * bc * ca
-        if denom < 1e-10:
-            kappa[i] = 0.0
-            continue
-
-        # Signed area of the triangle (half the cross-product magnitude)
-        cross = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])
-        area = 0.5 * abs(cross)
-        kappa[i] = 4.0 * area / denom
-
-    # Extend curvature to endpoints
-    kappa[0] = kappa[1]
-    kappa[-1] = kappa[-2]
-    return kappa
+from f1_racing.geometry import (
+    arc_lengths as _arc_lengths,
+    menger_curvature,
+    menger_curvatures as _menger_curvatures,
+    segment_lengths as _segment_lengths,
+)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -155,18 +110,8 @@ def compute_velocity_profile(
 def curvature_at_index(points: np.ndarray, idx: int) -> float:
     """Return Menger curvature at a single index (for real-time use)."""
     n = len(points)
-    i = max(1, min(idx, n - 2))   # clamp to interior
-    a, b, c = points[i - 1], points[i], points[i + 1]
-
-    ab = np.linalg.norm(b - a)
-    bc = np.linalg.norm(c - b)
-    ca = np.linalg.norm(a - c)
-    denom = ab * bc * ca
-    if denom < 1e-10:
-        return 0.0
-
-    cross = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])
-    return 4.0 * 0.5 * abs(cross) / denom
+    i = max(1, min(idx, n - 2))
+    return menger_curvature(points[i - 1], points[i], points[i + 1])
 
 
 def arc_lengths(points: np.ndarray) -> np.ndarray:
