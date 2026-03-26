@@ -35,6 +35,8 @@ from __future__ import annotations
 import numpy as np
 from scipy.ndimage import uniform_filter1d
 
+from f1_racing.geometry import menger_curvature as _menger_curvature
+
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Geometry helpers
@@ -48,32 +50,28 @@ def _unit_normal(p_prev: np.ndarray, p_next: np.ndarray) -> np.ndarray:
     return n / norm if norm > 1e-10 else np.zeros(2)
 
 
-def _menger_curvature(a: np.ndarray, b: np.ndarray, c: np.ndarray) -> float:
-    ab = np.linalg.norm(b - a)
-    bc = np.linalg.norm(c - b)
-    ca = np.linalg.norm(a - c)
-    denom = ab * bc * ca
-    if denom < 1e-10:
-        return 0.0
-    cross = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])
-    return 4.0 * 0.5 * abs(cross) / denom
-
-
 def smooth_path(
     points: np.ndarray,
     iterations: int = 5,
     smooth_weight: float = 0.15,
+    closed: bool = True,
 ) -> np.ndarray:
     """
     Simple Laplacian path smoother used as a post-process step.
-    Moves each interior point towards the average of its neighbours.
-    Endpoints are fixed.
+    Moves each point towards the average of its neighbours.
+    When *closed* is True the path wraps around (first/last are neighbours).
     """
     pts = points.copy()
+    n = len(pts)
     for _ in range(iterations):
-        for i in range(1, len(pts) - 1):
-            pts[i] = pts[i] + smooth_weight * (
-                0.5 * (pts[i - 1] + pts[i + 1]) - pts[i]
+        start = 0 if closed else 1
+        end = n if closed else n - 1
+        old = pts.copy()
+        for i in range(start, end):
+            prev_i = (i - 1) % n
+            next_i = (i + 1) % n
+            pts[i] = old[i] + smooth_weight * (
+                0.5 * (old[prev_i] + old[next_i]) - old[i]
             )
     return pts
 
@@ -145,27 +143,28 @@ def optimise_racing_line(
 
         # Gradient: move each point in the direction that reduces curvature
         # at itself and its neighbours (finite-difference approximation).
+        # All points are optimised (closed-loop path wraps around).
         grad_alpha = np.zeros(n)
         delta = step_size * half_width * 0.1   # small perturbation for FD
 
-        for i in range(1, n - 1):  # keep endpoints fixed
-            # Perturb alpha[i] and measure curvature change at i-1, i, i+1
+        for i in range(n):
             alpha_plus = alpha.copy()
             alpha_plus[i] += delta / half_width
 
             pts_plus = _build_points(alpha_plus)
+            neighbours = [(i - 1) % n, i, (i + 1) % n]
             k_plus = sum(
                 _menger_curvature(
                     pts_plus[(j - 1) % n], pts_plus[j], pts_plus[(j + 1) % n]
                 )
-                for j in [i - 1, i, i + 1]
+                for j in neighbours
             )
-            k_curr = sum(kappa[j % n] for j in [i - 1, i, i + 1])
+            k_curr = sum(kappa[j] for j in neighbours)
 
             grad_alpha[i] = (k_plus - k_curr) / (delta / half_width)
 
         # Gradient step (move opposite to gradient to minimise curvature)
-        alpha[1:-1] -= step_size * grad_alpha[1:-1]
+        alpha -= step_size * grad_alpha
         alpha = np.clip(alpha, min_alpha, max_alpha)
 
         current = _build_points(alpha)
