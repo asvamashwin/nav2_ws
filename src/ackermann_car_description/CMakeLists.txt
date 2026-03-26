@@ -15,4 +15,9 @@ install(DIRECTORY
   DESTINATION share/${PROJECT_NAME}
 )
 
+install(
+  PROGRAMS scripts/tf_frame_remap.py
+  DESTINATION lib/${PROJECT_NAME}
+)
+
 ament_package()
