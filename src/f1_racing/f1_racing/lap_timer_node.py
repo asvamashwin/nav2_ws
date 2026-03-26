@@ -20,7 +20,6 @@ Publishes
 from __future__ import annotations
 
 import math
-import time
 
 import rclpy
 from rclpy.node import Node
@@ -56,7 +55,7 @@ class LapTimerNode(Node):
         self._sf_x:   float | None = None   # start/finish X
         self._sf_y:   float | None = None   # start/finish Y
         self._in_zone: bool = False          # currently inside the S/F zone
-        self._lap_start: float | None = None
+        self._lap_start: rclpy.time.Time | None = None
         self._lap_count: int = 0
 
         self._max_speed_this_lap: float = 0.0
@@ -91,9 +90,9 @@ class LapTimerNode(Node):
 
         if in_zone and not self._in_zone:
             # Entered the S/F zone — either start or finish of a lap
-            now = time.monotonic()
+            now = self.get_clock().now()
             if self._lap_start is not None:
-                lap_time = now - self._lap_start
+                lap_time = (now - self._lap_start).nanoseconds / 1e9
                 self._lap_count += 1
                 self.get_logger().info(
                     f"[LAP {self._lap_count:3d}]  "
