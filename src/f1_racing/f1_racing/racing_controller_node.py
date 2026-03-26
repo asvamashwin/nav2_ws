@@ -216,7 +216,7 @@ class RacingController(Node):
         n = len(self._path_pts)
         pos = np.array([self._current_x, self._current_y])
 
-        # 1. Find closest waypoint (search from last known index)
+        # 1. Find closest waypoint (search from last known index, wrapping)
         search_window = min(n, max(20, int(n * 0.1)))
         indices = np.arange(
             self._closest_idx,
@@ -225,27 +225,26 @@ class RacingController(Node):
         dists = np.linalg.norm(self._path_pts[indices] - pos, axis=1)
         self._closest_idx = int(indices[np.argmin(dists)])
 
-        # Check if path is complete (near the last waypoint)
-        dist_to_end = np.linalg.norm(self._path_pts[-1] - pos)
-        if dist_to_end < self._goal_tolerance and self._closest_idx > n // 2:
-            self._publish_stop()
-            self.get_logger().info("Path complete — stopping.")
-            self._path_pts = None
-            return
-
         # 2. Adaptive lookahead distance
         lookahead = (
             self._lookahead_base + self._lookahead_speed_gain * self._current_v
         )
         lookahead = float(np.clip(lookahead, self._min_lookahead, self._max_lookahead))
 
-        # 3. Walk forward until arc-length ≥ lookahead
+        # 3. Walk forward along the path (wrapping around for closed tracks)
+        total_arc = self._arc_s[-1]
         carrot_idx = self._closest_idx
-        s_start = self._arc_s[self._closest_idx]
-        while carrot_idx < n - 1:
-            if self._arc_s[carrot_idx] - s_start >= lookahead:
+        accumulated = 0.0
+        for _ in range(n):
+            next_idx = (carrot_idx + 1) % n
+            if next_idx == 0:
+                seg = total_arc - self._arc_s[carrot_idx]
+            else:
+                seg = self._arc_s[next_idx] - self._arc_s[carrot_idx]
+            accumulated += seg
+            if accumulated >= lookahead:
                 break
-            carrot_idx += 1
+            carrot_idx = next_idx
 
         carrot = self._path_pts[carrot_idx]
 
